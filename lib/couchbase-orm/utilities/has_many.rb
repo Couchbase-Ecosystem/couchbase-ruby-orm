@@ -1,8 +1,12 @@
 module CouchbaseOrm
     module HasMany
         # :foreign_key, :class_name, :through
-        def has_many(model, class_name: nil, foreign_key: nil, through: nil, through_class: nil, through_key: nil, type: :n1ql, **options)
-            raise ArgumentError, "has_many type: :view is no longer supported (Couchbase Views were removed), use type: :n1ql" if type == :view
+        def has_many(model, class_name: nil, foreign_key: nil, through: nil, through_class: nil, through_key: nil, **options)
+            # Views are gone: associations are always resolved with N1QL. `type: :n1ql` is
+            # tolerated for backward compatibility, any other type is rejected.
+            if options.key?(:type) && options[:type] != :n1ql
+                raise ArgumentError, "has_many type: #{options[:type].inspect} is not supported (Couchbase Views were removed), associations always use N1QL"
+            end
             class_name = (class_name || model.to_s.singularize.camelcase).to_s
             foreign_key = (foreign_key || ActiveSupport::Inflector.foreign_key(self.name)).to_sym
             if through || through_class
@@ -31,7 +35,7 @@ module CouchbaseOrm
                         class_name.constantize
                     end
 
-            build_index(type, klass, remote_class, remote_method, through_key, foreign_key)
+            build_index_n1ql(klass, remote_class, remote_method, through_key, foreign_key)
 
             if remote_class
                 define_method(model) do
@@ -52,15 +56,6 @@ module CouchbaseOrm
 
             @associations ||= []
             @associations << [model, options[:dependent]]
-        end
-
-        def build_index(type, klass, remote_class, remote_method, through_key, foreign_key)
-            case type
-            when :n1ql
-                build_index_n1ql(klass, remote_class, remote_method, through_key, foreign_key)
-            else
-                raise 'type is unknown'
-            end
         end
 
         def build_index_n1ql(klass, remote_class, remote_method, through_key, foreign_key)

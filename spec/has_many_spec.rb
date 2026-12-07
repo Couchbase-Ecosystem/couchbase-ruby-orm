@@ -72,12 +72,12 @@ shared_examples "has_many example" do |parameter|
 end
 
 describe CouchbaseOrm::HasMany do
-    it 'rejects the removed :view type' do
+    it 'rejects types other than :n1ql' do
         expect {
             class HasManyRemovedViewTypeTest < CouchbaseOrm::Base
                 has_many :object_n1ql_tests, type: :view
             end
-        }.to raise_error(ArgumentError, /no longer supported/)
+        }.to raise_error(ArgumentError, /not supported/)
     end
 
     context 'with n1ql' do
@@ -91,7 +91,7 @@ describe CouchbaseOrm::HasMany do
             enum rating: [:awesome, :good, :okay, :bad], default: :okay
             belongs_to :object_n1ql_test
 
-            has_many :object_n1ql_tests, through: :object_rating_n1ql_test, type: :n1ql
+            has_many :object_n1ql_tests, through: :object_rating_n1ql_test
         
             n1ql :n1ql_all
         end
@@ -99,7 +99,7 @@ describe CouchbaseOrm::HasMany do
         class ObjectN1qlTest < CouchbaseOrm::Base
             attribute :name, type: String
 
-            has_many :rating_n1ql_tests, dependent: :destroy, type: :n1ql
+            has_many :rating_n1ql_tests, dependent: :destroy
 
             n1ql :n1ql_all
         end
