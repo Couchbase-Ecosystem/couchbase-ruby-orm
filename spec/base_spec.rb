@@ -523,7 +523,7 @@ describe CouchbaseOrm::Base do
 
         it 'manages the date range correctly' do
             result = BaseTestWithTimeframe.where(start_date: Date.new(2020, 1, 1)..Date.new(2020, 1, 31)).pluck(:name)
-            expect(result).to eq(%w[january midjanuary])
+            expect(result).to match_array(%w[january midjanuary])
         end
 
         it 'manages the time range correctly' do
@@ -533,7 +533,7 @@ describe CouchbaseOrm::Base do
 
         it 'manages the integer range correctly' do
             result = BaseTestWithTimeframe.where(age: 12..25).pluck(:name)
-            expect(result).to eq(%w[midjanuary february])
+            expect(result).to match_array(%w[midjanuary february])
         end
 
         it 'manages the exclude end correctly' do
