@@ -98,8 +98,7 @@ module CouchbaseOrm
 
             def count
                 n1ql_query, params = to_n1ql_count_with_params
-                result = @model.cluster.query(n1ql_query, build_query_options(positional_parameters: params))
-                result.rows.to_a.first.to_i
+                execute(n1ql_query, params).results.first.to_i
             end
 
             def empty?
