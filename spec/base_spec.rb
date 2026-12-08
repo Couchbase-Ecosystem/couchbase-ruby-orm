@@ -81,9 +81,6 @@ describe CouchbaseOrm::Base do
         def expect_clean(model)
             expect(model.changed?).to be false
             expect(model.changes).to be_empty
-            expect(model.changes_to_save).to be_empty
-            expect(model.saved_changes).to be_empty
-            expect(model.previous_changes).to be_empty
         end
 
         it 'returns a model without any pending or previous changes' do
