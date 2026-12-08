@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(globalThis.webpackChunkdocusaurus)?globalThis.webpackChunkdocusaurus:globalThis.webpackChunkdocusaurus=[]).push([[472],{5513(s){s.exports=JSON.parse('{"title":"Recent posts","items":[]}')}}]);
