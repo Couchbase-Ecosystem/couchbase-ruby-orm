@@ -631,6 +631,7 @@ describe CouchbaseOrm::Relation do
             first: ->(r) { r.first },
             last: ->(r) { r.last },
             count: ->(r) { r.count },
+            empty?: ->(r) { r.empty? },
             to_a: ->(r) { r.to_a },
             update_all: ->(r) { r.update_all(name: "touched") },
         }.each do |terminal, call|
@@ -656,4 +657,3 @@ describe CouchbaseOrm::Relation do
         end
     end
 end
-

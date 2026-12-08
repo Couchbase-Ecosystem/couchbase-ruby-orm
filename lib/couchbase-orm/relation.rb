@@ -107,8 +107,7 @@ module CouchbaseOrm
                 where_params = []
                 where = build_where_with_params(where_params)
                 n1ql_query = "select raw meta().id from `#{@model.bucket.name}` where #{where} limit 1"
-                result = @model.cluster.query(n1ql_query, build_query_options(positional_parameters: where_params))
-                result.rows.to_a.empty?
+                execute(n1ql_query, where_params).results.empty?
             end
 
             def pluck(*fields)
