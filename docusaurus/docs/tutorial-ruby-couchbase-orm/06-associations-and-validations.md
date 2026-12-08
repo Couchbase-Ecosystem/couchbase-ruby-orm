@@ -48,7 +48,7 @@ class Teacher < CouchbaseOrm::Base
   attribute :name, :string
   attribute :subject, :string
 
-  has_many :students, class_name: 'Student', foreign_key: :teacher_id, type: :n1ql, dependent: :destroy
+  has_many :students, class_name: 'Student', foreign_key: :teacher_id, dependent: :destroy
 
   validates_presence_of :name, :subject
 end
