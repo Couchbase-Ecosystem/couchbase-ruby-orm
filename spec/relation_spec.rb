@@ -310,6 +310,88 @@ describe CouchbaseOrm::Relation do
         expect(RelationModel.empty?).to eq(false)
     end
 
+    describe "count queries" do
+        def issued_statements
+            statements = []
+            allow(RelationModel.cluster).to receive(:query).and_wrap_original do |m, stmt, *args|
+                statements << stmt
+                m.call(stmt, *args)
+            end
+            yield
+            statements
+        end
+
+        it "builds a count statement without order by" do
+            n1ql, params = RelationModel.where(active: true, name: "Jane").send(:to_n1ql_count_with_params)
+            expect(n1ql).to start_with("select raw count(1) from")
+            expect(n1ql).to include("type = 'relation_model'")
+            expect(n1ql).to include("active = $1")
+            expect(n1ql).not_to include("order by")
+            expect(params).to eq([true, "Jane"])
+        end
+
+        it "wraps limit in a subquery" do
+            n1ql, _ = RelationModel.limit(2).send(:to_n1ql_count_with_params)
+            expect(n1ql).to include("count(1) from (select raw meta().id")
+            expect(n1ql).to include("limit 2")
+            expect(n1ql).not_to include("order by")
+        end
+
+        it "counts all documents as an Integer" do
+            3.times { RelationModel.create! }
+            expect(RelationModel.count).to eq(3)
+            expect(RelationModel.all.count).to be_a(Integer)
+            expect(RelationModel.all.size).to eq(3)
+            expect(RelationModel.all.length).to eq(3)
+            expect(RelationModel.where(name: "nobody").count).to eq(0)
+        end
+
+        it "issues count( and no order by" do
+            RelationModel.create!
+            statements = issued_statements { RelationModel.where(active: nil).order(:name).count }
+            expect(statements.length).to eq(1)
+            expect(statements.first).to include("count(")
+            expect(statements.first).not_to include("order by")
+        end
+
+        it "counts with hash, range, array and nil conditions" do
+            RelationModel.create! name: "bob", active: true, age: 10
+            RelationModel.create! name: "alice", active: true, age: 20
+            RelationModel.create! name: "john", active: false, age: 30
+            RelationModel.create! name: nil, active: nil, age: 40
+
+            expect(RelationModel.where(age: { _gte: 20, _lt: 40 }).count).to eq(2)
+            expect(RelationModel.where(age: 10..20).count).to eq(2)
+            expect(RelationModel.where(name: ["bob", "alice"]).count).to eq(2)
+            expect(RelationModel.where(name: nil).count).to eq(1)
+            expect(RelationModel.where("age > 15").count).to eq(3)
+        end
+
+        it "counts with not" do
+            RelationModel.create! name: "bob", active: true
+            RelationModel.create! name: "alice", active: false
+            expect(RelationModel.not(active: true).count).to eq(1)
+        end
+
+        it "counts min(count, limit)" do
+            3.times { RelationModel.create!(active: true) }
+            expect(RelationModel.where(active: true).limit(2).count).to eq(2)
+            expect(RelationModel.where(active: true).limit(10).count).to eq(3)
+            expect(RelationModel.where(active: true).limit(0).count).to eq(0)
+        end
+
+        it "empty? uses limit 1 without order by or loading documents" do
+            expect(RelationModel).not_to receive(:find)
+            statements = issued_statements { expect(RelationModel.where(active: true).empty?).to eq(true) }
+            expect(statements.first).to include("limit 1")
+            expect(statements.first).not_to include("order by")
+            RelationModel.create!(active: true)
+            expect(RelationModel.where(active: true).empty?).to eq(false)
+            expect(RelationModel.where(active: false).empty?).to eq(true)
+            expect(RelationModel.where(active: true).limit(0).empty?).to eq(true)
+        end
+    end
+
     describe "parameterized queries" do
         it "should return parameterized query with to_n1ql_with_params" do
             relation = RelationModel.where(active: true, name: "Jane")

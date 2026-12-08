@@ -31,6 +31,20 @@ module CouchbaseOrm
                 [build_select(params), params]
             end
 
+
+            # Server-side count: no order by, and the relation limit (if any) is
+            # applied inside a subquery so the result is min(count, limit).
+            def to_n1ql_count_with_params
+                bucket_name = @model.bucket.name
+                params = []
+                where = build_where_with_params(params)
+                if @limit
+                    ["select raw count(1) from (select raw meta().id from `#{bucket_name}` where #{where} #{build_limit}) as t", params]
+                else
+                    ["select raw count(1) from `#{bucket_name}` where #{where}", params]
+                end
+            end
+          
             # The single seam through which every relation statement reaches the
             # cluster, so query options (N1ql.config merged with #with) and logging
             # are applied in one place.
@@ -83,11 +97,19 @@ module CouchbaseOrm
             end
 
             def count
-                query.count
+                n1ql_query, params = to_n1ql_count_with_params
+                result = @model.cluster.query(n1ql_query, build_query_options(positional_parameters: params))
+                result.rows.to_a.first.to_i
             end
 
             def empty?
-                limit(1).count == 0
+                return true if @limit && @limit.to_i <= 0
+
+                where_params = []
+                where = build_where_with_params(where_params)
+                n1ql_query = "select raw meta().id from `#{@model.bucket.name}` where #{where} limit 1"
+                result = @model.cluster.query(n1ql_query, build_query_options(positional_parameters: where_params))
+                result.rows.to_a.empty?
             end
 
             def pluck(*fields)
