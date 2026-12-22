@@ -43,7 +43,8 @@ module CouchbaseOrm
 
                     remote_klass = remote_class.constantize
                     raise ArgumentError, "Can't find #{remote_method} without an id" unless self.id.present?
-                    enum = klass.__send__(remote_method, key: self.id) { |row| remote_klass.find(row) }
+                    ids = klass.__send__(remote_method, key: self.id, include_docs: false).to_a
+                    enum = remote_klass.load_documents(ids)
 
                     self.instance_variable_set(instance_var, enum)
                 end
