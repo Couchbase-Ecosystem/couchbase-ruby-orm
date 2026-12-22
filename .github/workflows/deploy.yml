@@ -23,12 +23,12 @@ jobs:
       - name: Install dependencies
         run: |
             cd docusaurus
-            yarn install
+            npm ci
 
       - name: Build website
         run: |
             cd docusaurus
-            yarn build
+            npm run build
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
