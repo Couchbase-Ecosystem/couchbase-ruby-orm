@@ -219,3 +219,52 @@ describe CouchbaseOrm::N1ql do
         N1QLTest.delete_all
     end
 end
+
+# The query and the document loads are stubbed: the number of fetches is under
+# test, and the returned data alone cannot show it.
+describe CouchbaseOrm::N1ql, 'batched document loading' do
+    def stub_query_rows(ids)
+        cluster = double('cluster', query: double('result', rows: ids))
+        allow(N1QLTest).to receive_messages(bucket: double('bucket', name: 'bucket'), cluster: cluster)
+    end
+
+    it "should not fetch any document when the query returns no id" do
+        stub_query_rows([])
+        expect(N1QLTest).not_to receive(:find)
+
+        docs = N1QLTest.by_name(key: 'bob')
+
+        expect(docs).to be_a(CouchbaseOrm::ResultsProxy)
+        expect(docs.to_a).to eq([])
+    end
+
+    it "should fetch a single id with one find call and wrap the document" do
+        bob = N1QLTest.new(id: 'bob')
+        stub_query_rows(['bob'])
+        expect(N1QLTest).to receive(:find).once.with(['bob']).and_return(bob)
+
+        docs = N1QLTest.by_name(key: 'bob')
+
+        expect(docs).to be_a(CouchbaseOrm::ResultsProxy)
+        expect(docs.to_a).to eq([bob])
+    end
+
+    it "should fetch multiple ids with one find call" do
+        bob = N1QLTest.new(id: 'bob')
+        jane = N1QLTest.new(id: 'jane')
+        stub_query_rows(['bob', 'jane'])
+        expect(N1QLTest).to receive(:find).once.with(['bob', 'jane']).and_return([bob, jane])
+
+        docs = N1QLTest.by_name
+
+        expect(docs).to be_a(CouchbaseOrm::ResultsProxy)
+        expect(docs.to_a).to eq([bob, jane])
+    end
+
+    it "should propagate missing document errors" do
+        stub_query_rows(['bob', 'missing'])
+        allow(N1QLTest).to receive(:find).and_raise(Couchbase::Error::DocumentNotFound)
+
+        expect { N1QLTest.by_name }.to raise_error(Couchbase::Error::DocumentNotFound)
+    end
+end

@@ -106,4 +106,67 @@ describe CouchbaseOrm::HasMany do
 
         include_examples("has_many example", context: :n1ql)
     end
+
+    # The query and the document loads are stubbed: the number of fetches is under
+    # test, and the returned data alone cannot show it.
+    context 'batched document loading' do
+        def stub_query_rows(model, ids)
+            cluster = double('cluster', query: double('result', rows: ids))
+            allow(model).to receive_messages(bucket: double('bucket', name: 'bucket'), cluster: cluster)
+        end
+
+        context 'through a join model' do
+            let(:rating) { RatingN1qlTest.new(id: 'rating') }
+
+            before do
+                expect(ObjectRatingN1qlTest).not_to receive(:find)
+            end
+
+            it "should not fetch any document without associated ids" do
+                stub_query_rows(ObjectRatingN1qlTest, [])
+                expect(ObjectN1qlTest).not_to receive(:find)
+
+                expect(rating.object_n1ql_tests).to be_a(CouchbaseOrm::ResultsProxy)
+                expect(rating.object_n1ql_tests.to_a).to eq([])
+            end
+
+            it "should fetch a single id with one find call and wrap the document" do
+                bob = ObjectN1qlTest.new(id: 'bob')
+                stub_query_rows(ObjectRatingN1qlTest, ['bob'])
+                expect(ObjectN1qlTest).to receive(:find).once.with(['bob']).and_return(bob)
+
+                expect(rating.object_n1ql_tests).to be_a(CouchbaseOrm::ResultsProxy)
+                expect(rating.object_n1ql_tests.to_a).to eq([bob])
+            end
+
+            it "should fetch multiple ids with one find call" do
+                bob = ObjectN1qlTest.new(id: 'bob')
+                jane = ObjectN1qlTest.new(id: 'jane')
+                stub_query_rows(ObjectRatingN1qlTest, ['bob', 'jane'])
+                expect(ObjectN1qlTest).to receive(:find).once.with(['bob', 'jane']).and_return([bob, jane])
+
+                expect(rating.object_n1ql_tests).to be_a(CouchbaseOrm::ResultsProxy)
+                expect(rating.object_n1ql_tests.to_a).to eq([bob, jane])
+            end
+
+            it "should propagate missing document errors" do
+                stub_query_rows(ObjectRatingN1qlTest, ['bob', 'missing'])
+                allow(ObjectN1qlTest).to receive(:find).and_raise(Couchbase::Error::DocumentNotFound)
+
+                expect { rating.object_n1ql_tests }.to raise_error(Couchbase::Error::DocumentNotFound)
+            end
+        end
+
+        it "should fetch the documents of a direct association with one find call" do
+            first = RatingN1qlTest.new(id: 'first')
+            second = RatingN1qlTest.new(id: 'second')
+            stub_query_rows(RatingN1qlTest, ['first', 'second'])
+            expect(RatingN1qlTest).to receive(:find).once.with(['first', 'second']).and_return([first, second])
+
+            docs = ObjectN1qlTest.new(id: 'bob').rating_n1ql_tests
+
+            expect(docs).to be_a(CouchbaseOrm::ResultsProxy)
+            expect(docs.to_a).to eq([first, second])
+        end
+    end
 end
