@@ -69,13 +69,25 @@ module CouchbaseOrm
                         opts[:include_docs] = true
                         current_query.results &result_modifier
                     elsif opts[:include_docs]
-                        current_query.results { |res| find(res) }
+                        load_documents(current_query.results.to_a)
                     else
                         current_query.results
                     end
                 end
             end
             N1QL_DEFAULTS = { include_docs: true }
+
+            # Loads the documents for a list of ids with one multi-get instead of
+            # one KV request per id. Empty and single-result lists keep the same
+            # wrapper as any other query result.
+            def load_documents(ids)
+                ids = Array.wrap(ids)
+                return ResultsProxy.new([]) if ids.empty?
+
+                found = find(ids)
+                records = found.is_a?(Array) ? found : [found].compact
+                ResultsProxy.new(records)
+            end
 
             # add a n1ql query and lookup method to the model for finding all records
             # using a value in the supplied attr.
